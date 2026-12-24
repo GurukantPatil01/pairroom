@@ -1,0 +1,35 @@
+01 / Pairroom
+Pairroom is a one to one video calling app built around an interview. Imagine the interviewer has five minutes before the call. They need a link they can share, a way to check their camera, and confidence that somebody else cannot jump into the conversation. This walkthrough uses a local server, separate Chromium browser sessions, and simulated audio and video devices. The moving test pattern represents a camera feed.
+
+02 / Invitation
+Creating a room sends a post request to Express. The response includes a random room identifier and a separate host credential. Only the room identifier goes into the invitation. The host credential stays in session storage, which means a page refresh preserves it. The person sharing the link should keep the original tab open. The link expires twenty four hours after creation.
+
+03 / Device check
+Before joining, each person enters a display name. Camera and microphone start off. Each device is requested independently, so a missing webcam does not block microphone access. If the browser denies permission, the person can still join, use chat, and try again. Switching a device off stops its local capture track. Switching it back on replaces the outgoing track.
+
+04 / Joining
+Here the host has joined and is waiting for a guest. The guest opens the same invitation in a second browser session. The first guest to enter claims the available seat. Mongo uses a conditional update so that if two guests arrive together only one can claim it. The server stores a hash of the guest credential, just as it does for the host.
+
+05 / The media path
+Once both people are present, the host browser creates a Web R T C offer. The guest returns an answer. Socket I O carries those descriptions and network candidates between the two browsers. Candidates arriving before the remote description wait in a queue. The server assigns a fresh identifier to each pairing so delayed signals from an older connection are ignored.
+
+06 / In the call
+Here both sides have enabled video. The large tile shows the other person and the smaller tile shows a local preview. The connection reserves an audio and a video channel even when somebody joins with both devices off. That lets either person add media later without starting a second negotiation. When the guest switches off their camera the host sees an initial instead.
+
+07 / Chat
+Chat takes a separate path. The server derives the sender from the socket session, validates the message, and saves it in Mongo before confirming delivery to the sender. A unique message identifier makes a retry safe if the acknowledgement gets lost. On reconnect, the client fetches the last hundred messages and merges them with live events by identifier.
+
+08 / Room boundaries
+This third browser has the link but both seats are taken. Even if one person disconnects, their seat stays reserved. That protects the previous conversation. The tradeoff is that moving to a different browser can require a fresh invitation. This is also why a link should only go to the intended guest. The app does not verify the guest's real world identity.
+
+09 / Recovery
+Now the guest refreshes. The host returns to a waiting state. When the guest rejoins in the same tab, the server recognizes the credential, sets up a new pairing, and makes chat history available again. A temporary signaling outage also triggers automatic reconnection. The two people can retry a failed media connection manually. Leaving releases local devices. Ending the room as host invalidates the invitation.
+
+10 / Deployment
+The app runs as one Node process serving the React build, the Express endpoints, and signaling. Mongo holds meetings, participants, and chat. Live socket references stay in memory. For an internet deployment, use secure H T T P S and configure a TURN relay for restrictive networks. Before an interview, check a call between home Wi Fi and mobile data. This local demonstration does not cover that test.
+
+11 / Scaling
+For multiple server instances, move live ownership into shared storage and coordinate socket events with a shared adapter. For optional transcription, ask both people first. Send consented audio tracks to a media service, transcribe each speaker, and queue a summary after the meeting. Give participants a way to correct the transcript before sharing a summary. The current app does not record calls.
+
+12 / Retention and safety
+Temporary recordings would use encrypted object storage, short lived access links, automatic expiration, and a job that verifies deletion. For contact sharing, begin with disclosed checks on chat for email addresses and phone numbers. Warn the sender, allow corrections, and track false positives without logging the matched values. Voice checks would need separate consent. These are future extensions. The current product focuses on two people joining, communicating, and recovering from interruptions.
